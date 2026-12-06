@@ -1,8 +1,8 @@
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  Compass, MessageCircle, MoonStar, Mail, Heart, Search, Sun, Menu, X, Bookmark,
-  PenLine, LockKeyhole, Check, ArrowLeft, HelpCircle, CalendarDays, UserRound,
+  Compass, MessageCircle, MoonStar, Mail, Heart, Search, Sun, Menu, X, Bookmark, Flag,
+  PenLine, LockKeyhole, Check, ArrowLeft, Copy, Pencil, Trash2, HelpCircle, CalendarDays, UserRound,
 } from "lucide-react";
 import "./styles.css";
 import { auth, firebaseConfigured, ensureAnonymousSession } from "./services/firebase/client";
@@ -20,9 +20,6 @@ import {
   addBookmark, removeBookmark, subscribeToBookmarks,
 } from "./services/firestoreBookmarks";
 import CommentSection from "./components/CommentSection";
-import { PostCard } from "./components/feed/PostCard";
-import { PostDetail } from "./components/detail/PostDetail";
-import { Composer } from "./components/composer/Composer";
 import { useTodayPrompt } from "./features/daily/useTodayPrompt";
 import { onAccountChange } from "./services/auth/account";
 import { fetchProfile } from "./services/account/profile";
@@ -414,7 +411,115 @@ function App() {
   const [pageTitle, pageSub] = heads[active] ?? heads.Explore;
   const statusText = cloudStatus === "connected" ? "Shared community" : cloudStatus === "connecting" ? "Connecting…" : cloudStatus === "error" ? "Connection issue" : "Local preview";
 
+  const REACTIONS = [{ type: "understand", label: "I understand" }, { type: "alone", label: "Not alone" }, { type: "feel", label: "Feel this" }];
+
+  function Reactions({ post, reacted, onReact }) {
+    return <div className="reactions" role="group" aria-label="Reactions">
+      {REACTIONS.map(r => { const on = reacted === r.type; return <button type="button" key={r.type} className="react" aria-pressed={on} onClick={() => onReact(post.id, r.type)}>{r.label} <span className="count">{post.reactions?.[r.type] || 0}</span></button>; })}
+    </div>;
+  }
+
+  function PostMeta({ post }) {
+    return <div className="post-meta"><strong>{post.author || "Someone, somewhere"}</strong> · {relativeTime(post.createdAt || Date.now())}{post.edited ? " · edited" : ""} · <span className="cat">{post.category}</span></div>;
+  }
+
+  function OwnerActions({ post, onEdit, onDelete, onReport }) {
+    return <div className="acts">
+      {post.owner && <>
+        <button type="button" className="icon-btn compact" title="Edit" aria-label="Edit your thought" onClick={onEdit}><Pencil size={16} aria-hidden="true" /></button>
+        <button type="button" className="icon-btn compact" title="Delete" aria-label="Delete your thought" onClick={onDelete}><Trash2 size={16} aria-hidden="true" /></button>
+      </>}
+      <button type="button" className="icon-btn compact" title="Report" aria-label="Report this thought" onClick={onReport}><Flag size={16} aria-hidden="true" /></button>
+    </div>;
+  }
+
+  function PostCard({ post, reacted, isSaved, onReact, onSave, onOpen, onReport, onEdit, onDelete }) {
+    return <article className="post">
+      <div className="post-top"><PostMeta post={post} /><OwnerActions post={post} onEdit={onEdit} onDelete={onDelete} onReport={onReport} /></div>
+      <button type="button" className="post-open" onClick={onOpen}><span className="post-text">{post.text}</span></button>
+      {!!post.tags?.length && <div className="post-tags">{post.tags.map(tag => <span key={tag}>#{tag}</span>)}</div>}
+      <div className="post-foot">
+        <Reactions post={post} reacted={reacted} onReact={onReact} />
+        <div className="acts">
+          <button type="button" className="act" onClick={onOpen} aria-label={`Open thought, ${post.comments || 0} responses`}><MessageCircle size={16} aria-hidden="true" /><span className="count">{post.comments || 0}</span></button>
+          <button type="button" className="act" aria-pressed={isSaved} onClick={onSave}><Bookmark size={16} aria-hidden="true" fill={isSaved ? "currentColor" : "none"} />{isSaved ? "Saved" : "Save"}</button>
+        </div>
+      </div>
+    </article>;
+  }
+
+  function PostDetail({ post, detailLoading, onBack, onReact, userReaction, reactions, isSaved, onSave, onShare, onReport, onEdit, onDelete, comments, onAddComment, onDeleteComment, authorLabel, currentUid }) {
+    return <section className="detail">
+      {detailLoading && <p className="muted">Loading thought…</p>}
+      {!detailLoading && (
+      <>
+        <button type="button" className="back" onClick={onBack}><ArrowLeft size={16} aria-hidden="true" /> Back to the feed</button>
+        <h1 className="sr-only">Anonymous thought</h1>
+        <article className="post" style={{ borderBottom: 0 }}>
+          <div className="post-top"><PostMeta post={post} /><OwnerActions post={post} onEdit={onEdit} onDelete={onDelete} onReport={onReport} /></div>
+          <p className="post-text">{post.text}</p>
+          {!!post.tags?.length && <div className="post-tags">{post.tags.map(tag => <span key={tag}>#{tag}</span>)}</div>}
+          <div className="post-foot">
+            <Reactions post={{ ...post, reactions }} reacted={userReaction} onReact={onReact} />
+            <div className="acts">
+              <button type="button" className="act" aria-pressed={isSaved} onClick={onSave}><Bookmark size={16} aria-hidden="true" fill={isSaved ? "currentColor" : "none"} />{isSaved ? "Saved" : "Save"}</button>
+              <button type="button" className="act" onClick={() => onShare(post.id)}><Copy size={16} aria-hidden="true" />Copy link</button>
+            </div>
+          </div>
+        </article>
+        {!post.owner && (
+          <CommentSection
+            postId={post.id}
+            authorLabel={authorLabel}
+            uid={currentUid}
+            initialComments={comments}
+          />
+        )}
+      </>
+      )}
+    </section>;
+  }
+
+  function Composer({ editing, draft, setDraft, category, setCategory, tags, setTags, onClose, onPublish }) {
+    const dialogRef = useRef(null);
+    useEffect(() => {
+      const dialog = dialogRef.current;
+      const focusables = () => [...dialog.querySelectorAll("button:not([disabled]), textarea, input, select, [href]")];
+      function onKey(e) {
+        if (e.key === "Escape") { e.preventDefault(); onClose(); return; }
+        if (e.key !== "Tab") return;
+        const items = focusables(); if (!items.length) return;
+        const first = items[0], last = items[items.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      }
+      document.addEventListener("keydown", onKey);
+      return () => document.removeEventListener("keydown", onKey);
+    }, [onClose]);
+    const tooShort = draft.trim().length < 12;
+    return <div className="backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
+      <section ref={dialogRef} className="dialog" role="dialog" aria-modal="true" aria-labelledby="composer-title">
+        <div className="dialog-head">
+          <div><h2 id="composer-title">{editing ? "Edit your thought" : "Write something"}</h2><p className="dialog-hint">No name, no profile. Write what feels true.</p></div>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close"><X size={20} /></button>
+        </div>
+        <label className="field" htmlFor="post-category">Space</label>
+        <select id="post-category" value={category} onChange={e => setCategory(e.target.value)}>{categories.filter(c => c !== "All").map(c => <option key={c}>{c}</option>)}</select>
+        <label className="field" htmlFor="thought">Your thought</label>
+        <textarea id="thought" autoFocus maxLength={1200} value={draft} onChange={e => setDraft(e.target.value)} placeholder="Start anywhere. It doesn't have to be polished." rows={6} aria-describedby="thought-help" />
+        <label className="field" htmlFor="post-tags">Tags <span>(optional, comma separated, up to 5)</span></label>
+        <input id="post-tags" maxLength={100} value={tags} onChange={e => setTags(e.target.value)} placeholder="overthinking, friendship" />
+        <div className="dialog-foot">
+          <small id="thought-help">{tooShort ? "At least 12 characters. " : ""}{draft.length}/1200</small>
+          <button type="button" className="btn primary" onClick={onPublish} disabled={tooShort}>{editing ? "Save changes" : "Share anonymously"}</button>
+        </div>
+        <p className="dialog-note">Please don't include identifying details about yourself or anyone else.</p>
+      </section>
+    </div>;
+  }
+
   return <div className="app">
+    <a className="skip-link" href="#main" onClick={e => { e.preventDefault(); document.getElementById("main")?.focus(); }}>Skip to content</a>
     <header className="topbar">
       <button type="button" className="mobile-menu icon-btn" aria-label="Toggle navigation" aria-expanded={mobileNav} aria-controls="side-nav" onClick={() => setMobileNav(!mobileNav)}>{mobileNav ? <X size={20} /> : <Menu size={20} />}</button>
       <a className="brand" href="/" aria-label="unsaid, home" onClick={e => { e.preventDefault(); goHome(); }}>unsaid<b>.</b></a>
@@ -436,7 +541,8 @@ function App() {
         <p className="side-note">{firebaseConfigured ? "No names, no profiles. Posts are tied to a random anonymous session." : "Local preview: posts stay in this browser and are not shared."}</p>
       </nav>
 
-      <main className="main">
+      {mobileNav && <div className="scrim" aria-hidden="true" onClick={() => setMobileNav(false)} />}
+      <main className="main" id="main" tabIndex={-1}>
         <div className="column">
           {accountRoute
             ? <Suspense fallback={<div className="skeletons" role="status" aria-busy="true" aria-label="Loading"><div className="skeleton" /><div className="skeleton short" /></div>}>
@@ -461,6 +567,7 @@ function App() {
                       <h2 id="daily-q">{!firebaseConfigured ? prompts[dailyIndex] : today.status === "ready" ? (today.prompt?.text ?? "A new question is on its way.") : "Today's community question is waiting."}</h2>
                       <button type="button" className="btn" onClick={() => (firebaseConfigured ? navigate("/daily") : openComposer())}>{firebaseConfigured ? "See the question" : "Answer anonymously"}</button>
                     </section>
+                    {active !== "Saved thoughts" && <button type="button" className="write-prompt" onClick={() => openComposer()}><span>What's on your mind? Nobody will know it's you.</span><PenLine size={18} aria-hidden="true" /></button>}
                     <section id="community-feed" aria-labelledby="feed-title">
                       <div className="feed-head">
                         <h2 id="feed-title">{active === "Saved thoughts" ? "Your saved thoughts" : "Recent thoughts"}</h2>
@@ -475,7 +582,9 @@ function App() {
                           ? visiblePosts.map(p => <PostCard key={p.id} post={p} reacted={userReactions[p.id]} isSaved={effectiveSaved.includes(p.id)} onReact={(id,type)=>handleReact(id,type)} onSave={()=>handleToggleSave(p.id)} onOpen={()=>openPost(p.id)} onReport={reportPost} onEdit={()=>openComposer(p)} onDelete={()=>deletePost(p.id)} />)
                           : active === "Saved thoughts" && !query && category === "All"
                             ? <div className="empty"><h3>Nothing saved yet</h3><p>Select Save on a thought to keep it here.</p></div>
-                            : <div className="empty"><h3>No thoughts match</h3><p>Try another search or space.</p><button type="button" className="btn" onClick={() => { setQuery(""); setCategory("All"); }}>Clear filters</button></div>}
+                            : (!query && category === "All")
+                              ? <div className="empty"><h3>It's quiet here</h3><p>Nothing has been shared yet. Yours could be the first thought.</p><button type="button" className="btn primary" onClick={() => openComposer()}>Write anonymously</button></div>
+                              : <div className="empty"><h3>No thoughts match</h3><p>Try another search or space.</p><button type="button" className="btn" onClick={() => { setQuery(""); setCategory("All"); }}>Clear filters</button></div>}
                       </div>
                       {!!visiblePosts.length && <p className="feed-end">You're all caught up.</p>}
                     </section>
@@ -493,7 +602,7 @@ function App() {
       </main>
     </div>
 
-    {composer && <Composer editing={Boolean(editingId)} draft={draft} setDraft={setDraft} category={draftCategory} setCategory={setDraftCategory} tags={draftTags} setTags={setDraftTags} onClose={closeComposer} onPublish={publish} categories={categories} />}
+    {composer && <Composer editing={Boolean(editingId)} draft={draft} setDraft={setDraft} category={draftCategory} setCategory={setDraftCategory} tags={draftTags} setTags={setDraftTags} onClose={closeComposer} onPublish={publish} />}
     <div className="toast-region" role="status" aria-live="polite">{toast && <div className="toast"><Check size={16} aria-hidden="true" />{toast}</div>}</div>
   </div>;
 }
