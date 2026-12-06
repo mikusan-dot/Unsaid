@@ -11,7 +11,6 @@
     "test:rules": "firebase emulators:exec --only firestore \"node --test tests/firestore.rules.test.mjs\""
   },
   "dependencies": {
-    "@rollup/rollup-win32-x64-msvc": "^4.70.0",
     "firebase": "^11.1.0",
     "lucide-react": "^0.468.0",
     "react": "^18.3.1",
