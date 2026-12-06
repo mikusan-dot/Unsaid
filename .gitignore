@@ -1,0 +1,15 @@
+node_modules
+dist
+.vite
+.env
+.env.*
+!.env.example
+*.local
+.DS_Store
+
+serviceAccount*.json
+*-firebase-adminsdk-*.json
+
+# Phase 4 test build output
+tests/.build/
+tests/.ui-dist/
