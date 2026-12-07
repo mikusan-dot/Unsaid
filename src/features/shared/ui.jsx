@@ -46,9 +46,23 @@ export function ConfirmDialog({ title, message, confirmLabel = "Delete", busy, o
 export function NeedsFirebase({ name }) {
   return <div className="empty"><h3>{name} needs the shared database</h3><p>Add your Firebase settings to <code>.env.local</code> and restart the dev server. See the README for setup.</p></div>;
 }
-export function FeedStatus({ status, count, onRetry, empty }) {
+// Developer-facing: say in the console what actually failed and how to fix it.
+// (End users only see the friendly message in FeedStatus.)
+export function logLoadError(label, e) {
+  const code = e?.code || "";
+  const fix = {
+    "permission-denied": "Firestore rules are denying this read. Deploy them: firebase deploy --only firestore:rules --project <your-project>",
+    "unauthenticated": "No signed-in user. Enable Anonymous sign-in (Firebase console > Authentication > Sign-in method).",
+    "auth/operation-not-allowed": "Anonymous sign-in is disabled. Enable it in Firebase console > Authentication > Sign-in method.",
+    "auth/unauthorized-domain": "Add this site's domain under Firebase console > Authentication > Settings > Authorized domains.",
+    "failed-precondition": "A composite index is missing. Deploy it: firebase deploy --only firestore:indexes (or use the link in this error).",
+  }[code];
+  console.error(`[unsaid] ${label} failed${code ? ` (${code})` : ""}.${fix ? ` ${fix}` : ""}`, e);
+}
+
+export function FeedStatus({ status, count, onRetry, empty, code }) {
   if (status === "loading") return <div className="skeletons" role="status" aria-busy="true" aria-label="Loading"><div className="skeleton" /><div className="skeleton" /><div className="skeleton short" /></div>;
-  if (status === "error") return <div className="empty" role="alert"><h3>Couldn't load this</h3><p>Check your connection and try again. If this keeps happening, the database indexes may still need deploying (see the README).</p><button type="button" className="btn" onClick={onRetry}>Try again</button></div>;
+  if (status === "error") return <div className="empty" role="alert"><h3>Couldn't load this</h3><p>{code === "unavailable" || code === "auth/network-request-failed" ? "We couldn't reach the server. Check your connection and try again." : code && code !== "failed-precondition" ? "Something on our side is blocking this right now. Try again in a moment." : "Check your connection and try again. If this keeps happening, the database indexes may still need deploying (see the README)."}</p><button type="button" className="btn" onClick={onRetry}>Try again</button></div>;
   if (!count) return <div className="empty">{empty}</div>;
   return null;
 }

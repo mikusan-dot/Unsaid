@@ -3,7 +3,7 @@ import { Pencil, Trash2, Download } from "lucide-react";
 import { fetchEntries, createEntry, updateEntry, deleteEntry, fetchAllEntries } from "../../services/content/journal";
 import { MOODS, LIMITS, checkLength } from "../../services/content/limits";
 import { excerpt, formatDate } from "../../lib/format";
-import { Dialog, ConfirmDialog, NeedsFirebase, FeedStatus, LoadMore, FieldError } from "../shared/ui";
+import { Dialog, ConfirmDialog, NeedsFirebase, FeedStatus, LoadMore, FieldError, logLoadError } from "../shared/ui";
 
 export default function JournalPage({ configured, ensureUser, notify }) {
   if (!configured) return <NeedsFirebase name="The private journal" />;
@@ -14,6 +14,7 @@ function Journal({ ensureUser, notify }) {
   const [uid, setUid] = useState(null);
   const [items, setItems] = useState([]);
   const [status, setStatus] = useState("loading");
+  const [errCode, setErrCode] = useState("");
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [search, setSearch] = useState("");
@@ -26,9 +27,9 @@ function Journal({ ensureUser, notify }) {
   const load = useCallback(async (userId) => {
     setStatus("loading");
     try { const page = await fetchEntries(userId); setItems(page.items); setHasMore(page.hasMore); setStatus("ready"); }
-    catch (e) { console.error(e); setStatus("error"); }
+    catch (e) { logLoadError("Loading the journal", e); setErrCode(e?.code || ""); setStatus("error"); }
   }, []);
-  useEffect(() => { let on = true; ensureUser().then((u) => { if (on) { setUid(u.uid); load(u.uid); } }).catch((e) => { console.error(e); if (on) setStatus("error"); }); return () => { on = false; }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { let on = true; ensureUser().then((u) => { if (on) { setUid(u.uid); load(u.uid); } }).catch((e) => { logLoadError("Signing in for the journal", e); if (on) { setErrCode(e?.code || ""); setStatus("error"); } }); return () => { on = false; }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function more() {
     setLoadingMore(true);
@@ -71,7 +72,7 @@ function Journal({ ensureUser, notify }) {
       <label className="searchbox"><span className="sr-only">Search your entries</span><input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search your entries" /></label>
       <select value={mood} onChange={(e) => setMood(e.target.value)} aria-label="Filter by mood"><option value="All">Any mood</option>{MOODS.map((m) => <option key={m}>{m}</option>)}</select>
     </div>
-    <FeedStatus status={status} count={shown.length} onRetry={() => uid ? load(uid) : window.location.reload()} empty={
+    <FeedStatus status={status} code={errCode} count={shown.length} onRetry={() => uid ? load(uid) : window.location.reload()} empty={
       search || mood !== "All" ? <><h3>No entries match</h3><p>Search only covers entries already loaded. Try Load more.</p></>
       : <><h3>Your journal is empty</h3><p>Write the first entry whenever you're ready.</p></>} />
     {shown.map((e) => {
