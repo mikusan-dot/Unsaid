@@ -607,4 +607,16 @@ function App() {
   </div>;
 }
 
+// On static hosts without SPA rewrite rules (e.g. Render), a direct deep link to a
+// client-side route such as /journal returns 404. The public/404.html fallback stores
+// the intended path in sessionStorage and forwards to /index.html; restore it here so
+// the app opens the matching route instead of the home page.
+(function restoreEntryPath() {
+  const stored = sessionStorage.getItem("unsaid-entry-path");
+  if (stored) {
+    sessionStorage.removeItem("unsaid-entry-path");
+    window.history.replaceState({}, "", stored);
+  }
+})();
+
 createRoot(document.getElementById("root")).render(<App/>);

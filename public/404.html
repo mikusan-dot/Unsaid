@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>unsaid</title>
+</head>
+<body>
+<script>
+  (function () {
+    // Static hosts such as Render return 404 for direct deep links to client-side
+    // routes (e.g. /journal). Remember the intended path and forward to the app
+    // entry point so the SPA renders the matching route instead of a dead 404 page.
+    sessionStorage.setItem("unsaid-entry-path", window.location.pathname + window.location.search);
+    window.location.replace("/index.html");
+  })();
+</script>
+</body>
+</html>
