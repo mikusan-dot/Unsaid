@@ -81,18 +81,25 @@ export default function CommentSection({
     e.preventDefault();
     const clean = draft.trim();
     if (!clean || clean.length < 1 || clean.length > MAX_COMMENT_LENGTH) return;
-    if (!currentUid) {
-      setError("Your anonymous session isn't ready.");
-      return;
+
+    let userId = currentUid;
+    if (!userId) {
+      try {
+        const user = await ensureAnonymousSession();
+        userId = user.uid;
+      } catch (err) {
+        setError(err.message || "Couldn't post your reply.");
+        return;
+      }
     }
+
     setSubmitting(true);
     setError(null);
     try {
-      await ensureAnonymousSession();
       await addComment({
         postId,
         parentPath,
-        uid: currentUid,
+        uid: userId,
         authorLabel,
         text: clean,
         parentId: null,
@@ -110,18 +117,25 @@ export default function CommentSection({
     e.preventDefault();
     const clean = replyDraft.trim();
     if (!clean || clean.length < 1 || clean.length > MAX_COMMENT_LENGTH) return;
-    if (!currentUid) {
-      setError("Your anonymous session isn't ready.");
-      return;
+
+    let userId = currentUid;
+    if (!userId) {
+      try {
+        const user = await ensureAnonymousSession();
+        userId = user.uid;
+      } catch (err) {
+        setError(err.message || "Couldn't post your reply.");
+        return;
+      }
     }
+
     setSubmitting(true);
     setError(null);
     try {
-      await ensureAnonymousSession();
       await addComment({
         postId,
         parentPath,
-        uid: currentUid,
+        uid: userId,
         authorLabel,
         text: clean,
         parentId,
