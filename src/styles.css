@@ -103,7 +103,7 @@ select { height: 2.5rem; padding: 0 var(--s6) 0 var(--s3); border: 1px solid var
 .tab[aria-pressed="true"] { color: var(--text); font-weight: 600; border-bottom-color: var(--accent); }
 
 /* ---------- posts ---------- */
-.post { padding: var(--s5) 0; border-bottom: 1px solid var(--line); animation: rise .32s var(--ease) both; }
+.post { padding: var(--s5) 0; border-bottom: 1px solid var(--line); }
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
 .post-top { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
 .post-top .icon-btn.compact { width: 2.25rem; height: 2.25rem; margin: -.5rem -.5rem -.5rem 0; }
