@@ -188,7 +188,6 @@
 .post::after { content: ""; position: absolute; z-index: -1; inset: 2px calc(var(--s3) * -1); border-radius: var(--r-lg); pointer-events: none; opacity: 0; transition: opacity 300ms ease;
   background: radial-gradient(16rem circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--accent) 9%, transparent), transparent 70%); }
 @media (hover: hover) { .post:hover::after { opacity: 1; } }
-.react[aria-pressed="true"] { animation: ring 500ms ease-out; }
 .act[aria-pressed="true"] svg { animation: stamp 420ms var(--ease); }
 @keyframes ring { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); } to { box-shadow: 0 0 0 9px transparent; } }
 @keyframes stamp { 0% { translate: 0 -5px; } 60% { translate: 0 1px; } 100% { translate: 0 0; } }
@@ -198,3 +197,60 @@
 
 @media (pointer: coarse) { .sky::after { display: none; } .far { animation: none; } .backdrop { backdrop-filter: none; } }
 @media (prefers-reduced-motion: reduce) { .cursor { display: none; } .leaving { display: none; } }
+
+/* ================= phase three ================= */
+/* thoughts in darkness: distant lights that rise slowly, and one wandering mint glow */
+.far i { position: absolute; left: calc(4% + var(--n) * 11.5%); bottom: calc(var(--n) * 37% - var(--n) * var(--n) * 4%); width: 3px; height: 3px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); opacity: 0; animation: ascend calc(22s + var(--n) * 2.5s) linear calc(var(--n) * -5s) infinite; }
+@keyframes ascend { 20%, 70% { opacity: .22; } to { transform: translate3d(1.5rem, -16rem, 0); opacity: 0; } }
+.sky::before { content: ""; position: absolute; width: 32rem; height: 32rem; left: 20%; top: 35%; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 6%, transparent), transparent); animation: wander 38s ease-in-out infinite alternate; }
+@keyframes wander { to { transform: translate3d(30vw, -18vh, 0); } }
+
+/* breathing brand: only the glow's opacity and size change */
+.brand, .intro-word { position: relative; isolation: isolate; }
+.brand::after, .intro-word::after { content: ""; position: absolute; z-index: -1; inset: -.7rem -1.1rem; pointer-events: none; background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 24%, transparent), transparent); animation: breath 6s ease-in-out infinite; }
+@keyframes breath { 0%, 100% { opacity: .15; transform: scale(.9); } 50% { opacity: 1; transform: scale(1.08); } }
+
+/* thought reveal */
+.detail .post .post-text, .detail .post > h1 { animation: surface 800ms var(--ease) 80ms backwards; }
+@keyframes surface { from { opacity: 0; filter: blur(8px); clip-path: inset(0 0 100% 0); } to { filter: blur(0); clip-path: inset(-10% -5%); } }
+
+/* writing mode: begins once there are words; the rest recedes but returns on hover or focus */
+.backdrop { transition: background-color 600ms ease; }
+.backdrop:has(textarea:not(:placeholder-shown)) { background-color: rgb(4 8 9 / .9); }
+.dialog > *, .dialog textarea { transition: opacity 400ms ease, border-color 300ms ease, box-shadow 500ms ease; }
+.dialog:has(textarea:focus:not(:placeholder-shown)) { box-shadow: 0 0 90px color-mix(in srgb, var(--accent) 17%, transparent); }
+.dialog:has(textarea:focus:not(:placeholder-shown)) > :not(textarea, .dialog-foot, :hover) { opacity: .6; }
+
+/* each reaction has its own answer */
+.react { position: relative; }
+.react[data-burst]::before, .react[data-burst]::after { content: ""; position: absolute; pointer-events: none; }
+.react:nth-of-type(1)[data-burst] { animation: ring 700ms ease-out; }
+.react:nth-of-type(2)[data-burst]::before, .react:nth-of-type(2)[data-burst]::after { top: -3px; left: 50%; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: meet-left 800ms var(--ease) forwards; }
+.react:nth-of-type(2)[data-burst]::after { animation-name: meet-right; }
+@keyframes meet-left { from { translate: -34px 0; opacity: 0; } 60% { opacity: 1; } to { translate: -7px 0; opacity: 0; } }
+@keyframes meet-right { from { translate: 30px 0; opacity: 0; } 60% { opacity: 1; } to { translate: 1px 0; opacity: 0; } }
+.react:nth-of-type(3)[data-burst] { animation: heartbeat 800ms ease-in-out; }
+@keyframes heartbeat { 15%, 45% { scale: 1.09; } 30% { scale: 1; } }
+
+/* feed states */
+.empty > svg { animation: breath 5s ease-in-out infinite; }
+.error, .field-error { animation: nudge 360ms ease backwards; }
+@keyframes nudge { from { opacity: 0; } 35% { translate: -5px 0; } 65% { translate: 3px 0; } }
+
+/* scroll: the hero recedes a little as you read on */
+@supports (animation-timeline: scroll()) {
+  .page-head { animation: recede linear both; animation-timeline: scroll(root); animation-range: 0 22rem; }
+  @keyframes recede { to { opacity: .35; translate: 0 -10px; } }
+}
+
+/* details */
+.searchbox svg { transition: color 200ms ease, scale 200ms var(--ease); }
+.searchbox:focus-within svg { color: var(--accent); scale: 1.15; }
+select:hover { border-color: var(--accent); }
+.tab:active { translate: 0 1px; }
+.toast svg { color: var(--accent); animation: tick 500ms var(--ease) 120ms backwards; }
+@keyframes tick { from { clip-path: inset(0 100% 0 0); scale: .6; } to { clip-path: inset(0); } }
+.dialog-foot .btn.primary:disabled { transition: opacity 300ms ease; }
+
+@media (pointer: coarse) { .far i:nth-child(even), .sky::before { display: none; } }
+@media (prefers-reduced-motion: reduce) { .far i { display: none; } .page-head { opacity: 1; translate: none; } .brand::after, .intro-word::after { opacity: .4; } }

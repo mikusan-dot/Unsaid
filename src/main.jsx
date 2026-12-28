@@ -11,6 +11,7 @@ import Headline from "./motion/Headline";
 import Ambience from "./motion/Ambience";
 import Cursor from "./motion/Cursor";
 import { useDialogExit, useDrawerKeys } from "./motion/useLayerTwo";
+import { useFeedMotion } from "./motion/useFeed";
 import { auth, firebaseConfigured, ensureAnonymousSession } from "./services/firebase/client";
 import { onAuthStateChanged } from "firebase/auth";
 import {
@@ -532,6 +533,7 @@ function App() {
   const viewRef = usePageTransition(routeKey);
   useAmbientMotion(mainRef);
   useDialogExit();
+  useFeedMotion(mainRef);
   useDrawerKeys(mobileNav, () => setMobileNav(false));
   const feedRef = usePageTransition(`${category}/${sort}`);
   const [pageTitle, pageSub] = heads[active] ?? heads.Explore;

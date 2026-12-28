@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 
 // Motion that needs JavaScript. Everything animates the DOM directly, so it causes no React re-renders.
-const REVEAL = ".post, .tile, .past-list li, .question, .write-prompt, .comment, .feed-end";
+const REVEAL = ".post, .tile, .past-list li, .question, .write-prompt, .feed-head, .footer, .comment, .feed-end";
 const EASE = "cubic-bezier(.2,.7,.2,1)";
 
 export const prefersReducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
