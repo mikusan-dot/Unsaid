@@ -53,13 +53,16 @@ export function useAmbientMotion(rootRef) {
 
     const mo = new MutationObserver((records) => {
       for (const r of records) {
-        if (r.type === "childList") r.addedNodes.forEach(scan);
+        if (r.type === "characterData") {
+          const count = r.target.parentElement;
+          if (count?.matches(".count")) count.animate?.([{ opacity: 0, transform: "translateY(60%)" }, { opacity: 1, transform: "none" }], { duration: 280, easing: EASE });
+        } else if (r.type === "childList") r.addedNodes.forEach(scan);
         else if (r.oldValue === "false" && r.target.getAttribute("aria-pressed") === "true" && r.target.matches(".react, .act, .chip")) {
-          r.target.animate?.([{ transform: "scale(1)" }, { transform: "scale(1.07)" }, { transform: "scale(1)" }], { duration: 260, easing: EASE });
+          (r.target.querySelector("svg") || r.target).animate?.([{ scale: "1" }, { scale: "1.25" }, { scale: "1" }], { duration: 320, easing: EASE });
         }
       }
     });
-    mo.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-pressed"], attributeOldValue: true });
+    mo.observe(root, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ["aria-pressed"], attributeOldValue: true });
 
     return () => {
       io.disconnect();

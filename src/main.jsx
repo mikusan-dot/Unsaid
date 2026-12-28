@@ -8,6 +8,7 @@ import "./styles.css";
 import "./motion/motion.css";
 import { scrollToTop, useAmbientMotion, usePageTransition } from "./motion/useMotion";
 import Headline from "./motion/Headline";
+import Ambience from "./motion/Ambience";
 import { auth, firebaseConfigured, ensureAnonymousSession } from "./services/firebase/client";
 import { onAuthStateChanged } from "firebase/auth";
 import {
@@ -525,10 +526,12 @@ function App() {
     : selectedPost ? `post/${selectedPost}` : `view/${active}`;
   const viewRef = usePageTransition(routeKey);
   useAmbientMotion(mainRef);
+  const feedRef = usePageTransition(`${category}/${sort}`);
   const [pageTitle, pageSub] = heads[active] ?? heads.Explore;
   const statusText = cloudStatus === "connected" ? "Shared community" : cloudStatus === "connecting" ? "Connecting…" : cloudStatus === "error" ? "Connection issue" : "Local preview";
 
   return <div className="app">
+    <Ambience />
     <header className="topbar">
       <button type="button" className="mobile-menu icon-btn" aria-label="Toggle navigation" aria-expanded={mobileNav} aria-controls="side-nav" onClick={() => setMobileNav(!mobileNav)}>{mobileNav ? <X size={20} /> : <Menu size={20} />}</button>
       <a className="brand" href="/" aria-label="unsaid, home" onClick={e => { e.preventDefault(); goHome(); }}>unsaid<b>.</b></a>
@@ -584,7 +587,7 @@ function App() {
                         </div>
                       </div>
                       <div className="tabs" role="group" aria-label="Filter by space">{categories.map(c => <button type="button" key={c} className="tab" aria-pressed={category === c} onClick={() => setCategory(c)}>{c}</button>)}</div>
-                      <div>
+                      <div ref={feedRef}>
                         {visiblePosts.length
                           ? visiblePosts.map(p => <PostCard key={p.id} post={p} reacted={userReactions[p.id]} isSaved={effectiveSaved.includes(p.id)} onReact={(id,type)=>handleReact(id,type)} onSave={()=>handleToggleSave(p.id)} onOpen={()=>openPost(p.id)} onReport={reportPost} onEdit={()=>openComposer(p)} onDelete={()=>deletePost(p.id)} />)
                           : active === "Saved thoughts" && !query && category === "All"

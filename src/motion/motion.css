@@ -84,3 +84,52 @@
   .btn:hover, .btn:active, .tile:hover, .tile:active, .icon-btn:active, .react:active, .act:active, .chip:active, svg { transform: none !important; }
   .toast { opacity: 1; }
 }
+
+/* ---------- intro: about 1.5s, once per session ---------- */
+.intro-screen { position: fixed; inset: 0; z-index: 100; display: grid; place-content: center; justify-items: center; gap: var(--s3); background: var(--bg); pointer-events: none; animation: intro-out 400ms ease 1100ms forwards; }
+.intro-word { font: 500 3rem/1 var(--serif); }
+.intro-word span { display: inline-block; animation: rise 450ms var(--ease) backwards; animation-delay: calc(var(--i) * 55ms); }
+.intro-word span:last-child { color: var(--accent); }
+.intro-screen p { color: var(--muted); animation: fade 500ms ease 450ms backwards; }
+@keyframes intro-out { to { opacity: 0; visibility: hidden; } }
+/* hold the hero until the intro lifts */
+.intro { --wait: 1100ms; }
+.headline span { animation-delay: calc(var(--wait, 0ms) + var(--i) * 70ms); }
+.page-head p { animation-delay: calc(var(--wait, 0ms) + 320ms); }
+.intro .question[data-reveal="in"] { --reveal-delay: 1500ms !important; animation: fade 500ms ease 1300ms backwards; }
+.topbar .btn.primary { animation: pop-in 500ms var(--ease) calc(var(--wait, 0ms) + 420ms) backwards; }
+.sidebar > * { animation: fade 400ms ease backwards; }
+.sidebar.open > * { animation: slide-in 340ms var(--ease) backwards; }
+.sidebar > :nth-child(2) { animation-delay: 40ms; } .sidebar > :nth-child(3) { animation-delay: 70ms; } .sidebar > :nth-child(4) { animation-delay: 100ms; }
+.sidebar > :nth-child(5) { animation-delay: 130ms; } .sidebar > :nth-child(6) { animation-delay: 160ms; } .sidebar > :nth-child(n+7) { animation-delay: 190ms; }
+@keyframes slide-in { from { opacity: 0; transform: translateX(-10px); } }
+
+/* ---------- depth: pointer + scroll parallax ---------- */
+.sky { --px: 0; --py: 0; --sy: 0px; position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.layer { position: absolute; inset: -4rem; transition: transform 600ms var(--ease); }
+.far { transform: translate3d(calc(var(--px) * -14px), calc(var(--py) * -10px + var(--sy) * -.02), 0);
+  background: radial-gradient(40rem 30rem at 85% 20%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 70%), radial-gradient(34rem 28rem at 10% 90%, color-mix(in srgb, var(--accent) 5%, transparent), transparent 70%); }
+.near { transform: translate3d(calc(var(--px) * -34px), calc(var(--py) * -24px + var(--sy) * -.05), 0); }
+.near i { position: absolute; left: calc(6% + var(--n) * 14%); top: calc(18% + var(--n) * 37% - var(--n) * var(--n) * 4.6%); width: 4px; height: 4px; border-radius: 50%; background: var(--accent); opacity: .22; animation: float calc(9s + var(--n) * 1.3s) ease-in-out infinite alternate; }
+@keyframes float { to { transform: translate3d(10px, -28px, 0); opacity: .08; } }
+.question, .tile { transform-origin: center; }
+@media (hover: hover) { .question, .tile { transition: rotate 220ms ease-out, translate 220ms var(--ease), background-color var(--fast) ease; }
+  .question { perspective: 800px; } }
+
+/* ---------- writing, cards, counters ---------- */
+.dialog textarea:focus, .dialog input:focus, .comment-textarea:focus, .reply-textarea:focus, .answer-form textarea:focus, .searchbox:focus-within, select:focus-visible {
+  border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 16%, transparent), 0 0 24px color-mix(in srgb, var(--accent) 18%, transparent); }
+.dialog-foot .btn.primary:not(:disabled) { animation: ready 700ms ease; }
+@keyframes ready { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 60%, transparent); } to { box-shadow: 0 0 0 10px transparent; } }
+.post { position: relative; isolation: isolate; transition: translate 220ms var(--ease); }
+.post::before { content: ""; position: absolute; z-index: -1; inset: 2px calc(var(--s3) * -1); border-radius: var(--r-lg); background: var(--surface); opacity: 0; transition: opacity 220ms ease; pointer-events: none; }
+@media (hover: hover) { .post:hover { translate: 0 -2px; } .post:hover::before { opacity: .55; } .post:hover .react:hover, .post:hover .act:hover { background: var(--line); } }
+.count { display: inline-block; }
+.comment-section, .reply-composer { animation: unfold 360ms var(--ease) backwards; }
+@keyframes unfold { from { opacity: 0; clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .intro-screen { display: none; }
+  .post:hover, .question, .tile { translate: none; rotate: none !important; }
+  .layer { transform: none; }
+}
