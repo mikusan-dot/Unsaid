@@ -1,0 +1,86 @@
+/* unsaid — motion layer. Loaded after styles.css; uses the same colour tokens.
+   Only opacity and transform move (plus short colour fades), to stay smooth on phones. */
+:root { --ease: cubic-bezier(.2,.7,.2,1); --fast: 160ms; --slow: 560ms; }
+
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+@keyframes fade { from { opacity: 0; } }
+@keyframes pop-in { from { opacity: 0; transform: translateY(10px) scale(.98); } }
+@keyframes draw-down { from { transform: scaleY(0); } }
+@keyframes toast-out { to { opacity: 0; transform: translateY(8px); } }
+@keyframes icon-turn { from { opacity: 0; transform: rotate(-60deg) scale(.7); } }
+@keyframes drift { to { transform: translate3d(4rem, 1.5rem, 0) scale(1.12); } }
+@keyframes shimmer { to { transform: translateX(100%); } }
+
+/* ---------- hero ---------- */
+.main { overflow-x: clip; }
+.page-head { position: relative; isolation: isolate; }
+.page-head::before { content: ""; position: absolute; z-index: -1; top: -5rem; left: -4rem; width: min(26rem, 90%); height: 18rem; pointer-events: none;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 11%, transparent), transparent);
+  animation: fade 1.2s var(--ease) backwards, drift 14s ease-in-out 1.2s infinite alternate; }
+.headline span { display: inline-block; animation: rise var(--slow) var(--ease) backwards; animation-delay: calc(var(--i) * 70ms); }
+.page-head p { animation: rise var(--slow) var(--ease) 320ms backwards; }
+
+.question { position: relative; border-left-color: transparent; }
+.question::before { content: ""; position: absolute; top: 0; bottom: 0; left: -2px; width: 2px; background: var(--accent); transform-origin: top; }
+.question[data-reveal="in"]::before { animation: draw-down .7s var(--ease) 200ms backwards; }
+.question[data-reveal="in"] > * { animation: rise var(--slow) var(--ease) backwards; }
+.question[data-reveal="in"] > h2 { animation-delay: 120ms; }
+.question[data-reveal="in"] > .btn { animation-delay: 240ms; }
+
+/* ---------- scroll reveal (attributes set by useAmbientMotion) ---------- */
+[data-reveal="pending"] { opacity: 0; }
+[data-reveal="pending"]:focus-within { opacity: 1; }
+[data-reveal="in"]:not(.question) { animation: rise var(--slow) var(--ease) backwards; animation-delay: var(--reveal-delay, 0ms); }
+@media print { [data-reveal="pending"] { opacity: 1; } }
+
+/* ---------- hover and press ---------- */
+.btn, .icon-btn, .react, .act, .chip, .tile, .side-link, .tab, .back, .linklike, .footer-links button, .reply-btn, .reply-send, .post-text, .letter-title, .past-list span,
+.searchbox, select, .dialog input, .dialog textarea, .comment-textarea, .reply-textarea, .plain-input, .account-form input {
+  transition: color var(--fast) ease, background-color var(--fast) ease, border-color var(--fast) ease, box-shadow var(--fast) ease, opacity var(--fast) ease, filter var(--fast) ease, transform var(--fast) var(--ease); }
+.btn:not(:disabled):active, .icon-btn:active, .react:active, .act:active, .chip:active, .tile:active { transform: scale(.96); }
+
+.side-link svg, .back svg, .btn svg, .act svg { transition: transform var(--fast) var(--ease); }
+
+.tab { position: relative; }
+.tab::after { content: ""; position: absolute; left: 0; right: 0; bottom: -2px; height: 2px; background: currentColor; opacity: 0; transform: scaleX(0); transition: transform 220ms var(--ease), opacity 220ms ease; }
+.tab[aria-pressed="true"] { border-bottom-color: transparent; }
+.tab[aria-pressed="true"]::after { background: var(--accent); opacity: 1; transform: scaleX(1); bottom: -2px; }
+
+.brand b { display: inline-block; transition: transform var(--fast) var(--ease); }
+
+@media (hover: hover) {
+  .btn:not(:disabled):hover { transform: translateY(-1px); }
+  .btn.primary:not(:disabled):hover { box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 25%, transparent); }
+  .tile:hover { transform: translateY(-3px); box-shadow: 0 10px 24px rgb(0 0 0 / .18); }
+  .side-link:hover svg { transform: translateX(2px); }
+  .back:hover svg { transform: translateX(-3px); }
+  .act:hover svg, .btn:hover svg { transform: scale(1.12); }
+  .brand:hover b { transform: translateY(-2px); }
+  .tab:hover::after { opacity: .35; transform: scaleX(1); }
+  .tab[aria-pressed="true"]:hover::after { opacity: 1; }
+}
+
+/* ---------- menus, dialogs, toast, theme ---------- */
+.backdrop { animation: fade 200ms ease backwards; }
+.dialog { animation: pop-in 280ms var(--ease) backwards; }
+.toast { animation: pop-in 240ms var(--ease) backwards, toast-out 250ms ease 2300ms forwards; }
+.theme-icon { animation: icon-turn 320ms var(--ease) backwards; }
+.comment-section, .reply-composer, .notice[open] > p, .field-error, .empty { animation: rise 280ms var(--ease) backwards; }
+
+@media (max-width: 56rem) {
+  /* visibility (not display) lets the drawer slide both ways while staying out of the tab order when closed */
+  .sidebar { display: flex; visibility: hidden; transform: translateX(-105%); box-shadow: none; transition: transform 260ms var(--ease), visibility 0s 260ms; }
+  .sidebar.open { visibility: visible; transform: none; box-shadow: 16px 0 48px rgb(0 0 0 / .3); transition: transform 300ms var(--ease); }
+}
+
+/* ---------- loading ---------- */
+.skeleton { position: relative; overflow: hidden; animation: none; }
+.skeleton::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--line) 70%, transparent), transparent); animation: shimmer 1.5s ease-in-out infinite; }
+
+/* ---------- reduced motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  [data-reveal="pending"] { opacity: 1; }
+  .btn:hover, .btn:active, .tile:hover, .tile:active, .icon-btn:active, .react:active, .act:active, .chip:active, svg { transform: none !important; }
+  .toast { opacity: 1; }
+}
