@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 
 // Motion that needs JavaScript. Everything animates the DOM directly, so it causes no React re-renders.
-const REVEAL = ".post, .tile, .past-list li, .question, .comment, .feed-end";
+const REVEAL = ".post, .tile, .past-list li, .question, .write-prompt, .comment, .feed-end";
 const EASE = "cubic-bezier(.2,.7,.2,1)";
 
 export const prefersReducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
@@ -13,10 +13,12 @@ export function usePageTransition(routeKey) {
   const previous = useRef(routeKey);
   useLayoutEffect(() => {
     if (previous.current === routeKey) return;
+    const deep = (k) => /^post\/|^(feature|account)\/[^/]+\/(?!null)/.test(k);
+    const x = deep(routeKey) ? 18 : deep(previous.current) ? -18 : 0;
     previous.current = routeKey;
     if (prefersReducedMotion()) return;
     ref.current?.animate?.(
-      [{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }],
+      [{ opacity: 0, transform: x ? `translateX(${x}px)` : "translateY(10px)" }, { opacity: 1, transform: "none" }],
       { duration: 320, easing: EASE },
     );
   }, [routeKey]);

@@ -9,6 +9,8 @@ import "./motion/motion.css";
 import { scrollToTop, useAmbientMotion, usePageTransition } from "./motion/useMotion";
 import Headline from "./motion/Headline";
 import Ambience from "./motion/Ambience";
+import Cursor from "./motion/Cursor";
+import { useDialogExit, useDrawerKeys } from "./motion/useLayerTwo";
 import { auth, firebaseConfigured, ensureAnonymousSession } from "./services/firebase/client";
 import { onAuthStateChanged } from "firebase/auth";
 import {
@@ -118,6 +120,75 @@ function Composer({ editing, draft, setDraft, category, setCategory, tags, setTa
   </div>;
 }
 
+const REACTIONS = [{ type: "understand", label: "I understand" }, { type: "alone", label: "Not alone" }, { type: "feel", label: "Feel this" }];
+
+function Reactions({ post, reacted, onReact }) {
+  return <div className="reactions" role="group" aria-label="Reactions">
+    {REACTIONS.map(r => { const on = reacted === r.type; return <button type="button" key={r.type} className="react" aria-pressed={on} onClick={() => onReact(post.id, r.type)}>{r.label} <span className="count">{post.reactions?.[r.type] || 0}</span></button>; })}
+  </div>;
+}
+
+function PostMeta({ post }) {
+  return <div className="post-meta"><strong>{post.author || "Someone, somewhere"}</strong> · {relativeTime(post.createdAt || Date.now())}{post.edited ? " · edited" : ""} · <span className="cat">{post.category}</span></div>;
+}
+
+function OwnerActions({ post, onEdit, onDelete, onReport }) {
+  return <div className="acts">
+    {post.owner && <>
+      <button type="button" className="icon-btn compact" title="Edit" aria-label="Edit your thought" onClick={onEdit}><Pencil size={16} aria-hidden="true" /></button>
+      <button type="button" className="icon-btn compact" title="Delete" aria-label="Delete your thought" onClick={onDelete}><Trash2 size={16} aria-hidden="true" /></button>
+    </>}
+    <button type="button" className="icon-btn compact" title="Report" aria-label="Report this thought" onClick={onReport}><Flag size={16} aria-hidden="true" /></button>
+  </div>;
+}
+
+function PostCard({ post, reacted, isSaved, onReact, onSave, onOpen, onReport, onEdit, onDelete }) {
+  return <article className="post" data-fresh={Date.now() - post.createdAt < 15000 || undefined}>
+    <div className="post-top"><PostMeta post={post} /><OwnerActions post={post} onEdit={onEdit} onDelete={onDelete} onReport={onReport} /></div>
+    <button type="button" className="post-open" onClick={onOpen}><span className="post-text">{post.text}</span></button>
+    {!!post.tags?.length && <div className="post-tags">{post.tags.map(tag => <span key={tag}>#{tag}</span>)}</div>}
+    <div className="post-foot">
+      <Reactions post={post} reacted={reacted} onReact={onReact} />
+      <div className="acts">
+        <button type="button" className="act" onClick={onOpen} aria-label={`Open thought, ${post.comments || 0} responses`}><MessageCircle size={16} aria-hidden="true" /><span className="count">{post.comments || 0}</span></button>
+        <button type="button" className="act" aria-pressed={isSaved} onClick={onSave}><Bookmark size={16} aria-hidden="true" fill={isSaved ? "currentColor" : "none"} />{isSaved ? "Saved" : "Save"}</button>
+      </div>
+    </div>
+  </article>;
+}
+
+function PostDetail({ post, detailLoading, onBack, onReact, userReaction, reactions, isSaved, onSave, onShare, onReport, onEdit, onDelete, comments, onAddComment, onDeleteComment, authorLabel, currentUid }) {
+  return <section className="detail">
+    {detailLoading && <div className="skeletons" role="status" aria-busy="true" aria-label="Loading thought"><div className="skeleton" /><div className="skeleton short" /></div>}
+    {!detailLoading && (
+    <>
+      <button type="button" className="back" onClick={onBack}><ArrowLeft size={16} aria-hidden="true" /> Back to the feed</button>
+      <h1 className="sr-only">Anonymous thought</h1>
+      <article className="post" style={{ borderBottom: 0 }}>
+        <div className="post-top"><PostMeta post={post} /><OwnerActions post={post} onEdit={onEdit} onDelete={onDelete} onReport={onReport} /></div>
+        <p className="post-text">{post.text}</p>
+        {!!post.tags?.length && <div className="post-tags">{post.tags.map(tag => <span key={tag}>#{tag}</span>)}</div>}
+        <div className="post-foot">
+          <Reactions post={{ ...post, reactions }} reacted={userReaction} onReact={onReact} />
+          <div className="acts">
+            <button type="button" className="act" aria-pressed={isSaved} onClick={onSave}><Bookmark size={16} aria-hidden="true" fill={isSaved ? "currentColor" : "none"} />{isSaved ? "Saved" : "Save"}</button>
+            <button type="button" className="act" onClick={() => onShare(post.id)}><Copy size={16} aria-hidden="true" />Copy link</button>
+          </div>
+        </div>
+      </article>
+      {!post.owner && (
+        <CommentSection
+          postId={post.id}
+          authorLabel={authorLabel}
+          uid={currentUid}
+          initialComments={comments}
+        />
+      )}
+    </>
+    )}
+  </section>;
+}
+
 function App() {
   const [posts, setPosts] = useState(() => readJSON(STORAGE_KEY, seedPosts));
   const [cloudUser, setCloudUser] = useState(null);
@@ -150,13 +221,13 @@ function App() {
   const [, setAuthTick] = useState(0);
   const today = useTodayPrompt(cloudUser, firebaseConfigured);
   const toastTimer = useRef(null);
+  const toastSeq = useRef(0);
+  const mainRef = useRef(null);
   const lastPublish = useRef(0);
   const composerOpener = useRef(null);
   const commentUnsubRef = useRef(null);
   const reactionUnsubRef = useRef(null);
   const [dailyIndex] = useState(() => new Date().getDate() % prompts.length);
-  const toastSeq = useRef(0);
-  const mainRef = useRef(null);
 
   const effectiveSaved = firebaseConfigured ? cloudBookmarks : saved;
 
@@ -455,94 +526,27 @@ function App() {
     "Saved thoughts": ["Saved thoughts.", "Kept on this device only."],
     About: ["About unsaid.", "A place for thoughtful anonymous writing. Currently a prototype."],
   };
-  const [pageTitle, pageSub] = heads[active] ?? heads.Explore;
   const routeKey = accountRoute ? `account/${accountRoute.page}/${accountRoute.section}`
     : featureRoute ? `feature/${featureRoute.key}/${featureRoute.id}`
     : selectedPost ? `post/${selectedPost}` : `view/${active}`;
   const viewRef = usePageTransition(routeKey);
   useAmbientMotion(mainRef);
+  useDialogExit();
+  useDrawerKeys(mobileNav, () => setMobileNav(false));
   const feedRef = usePageTransition(`${category}/${sort}`);
+  const [pageTitle, pageSub] = heads[active] ?? heads.Explore;
   const statusText = cloudStatus === "connected" ? "Shared community" : cloudStatus === "connecting" ? "Connecting…" : cloudStatus === "error" ? "Connection issue" : "Local preview";
-
-  const REACTIONS = [{ type: "understand", label: "I understand" }, { type: "alone", label: "Not alone" }, { type: "feel", label: "Feel this" }];
-
-  function Reactions({ post, reacted, onReact }) {
-    return <div className="reactions" role="group" aria-label="Reactions">
-      {REACTIONS.map(r => { const on = reacted === r.type; return <button type="button" key={r.type} className="react" aria-pressed={on} onClick={() => onReact(post.id, r.type)}>{r.label} <span className="count">{post.reactions?.[r.type] || 0}</span></button>; })}
-    </div>;
-  }
-
-  function PostMeta({ post }) {
-    return <div className="post-meta"><strong>{post.author || "Someone, somewhere"}</strong> · {relativeTime(post.createdAt || Date.now())}{post.edited ? " · edited" : ""} · <span className="cat">{post.category}</span></div>;
-  }
-
-  function OwnerActions({ post, onEdit, onDelete, onReport }) {
-    return <div className="acts">
-      {post.owner && <>
-        <button type="button" className="icon-btn compact" title="Edit" aria-label="Edit your thought" onClick={onEdit}><Pencil size={16} aria-hidden="true" /></button>
-        <button type="button" className="icon-btn compact" title="Delete" aria-label="Delete your thought" onClick={onDelete}><Trash2 size={16} aria-hidden="true" /></button>
-      </>}
-      <button type="button" className="icon-btn compact" title="Report" aria-label="Report this thought" onClick={onReport}><Flag size={16} aria-hidden="true" /></button>
-    </div>;
-  }
-
-  function PostCard({ post, reacted, isSaved, onReact, onSave, onOpen, onReport, onEdit, onDelete }) {
-    return <article className="post">
-      <div className="post-top"><PostMeta post={post} /><OwnerActions post={post} onEdit={onEdit} onDelete={onDelete} onReport={onReport} /></div>
-      <button type="button" className="post-open" onClick={onOpen}><span className="post-text">{post.text}</span></button>
-      {!!post.tags?.length && <div className="post-tags">{post.tags.map(tag => <span key={tag}>#{tag}</span>)}</div>}
-      <div className="post-foot">
-        <Reactions post={post} reacted={reacted} onReact={onReact} />
-        <div className="acts">
-          <button type="button" className="act" onClick={onOpen} aria-label={`Open thought, ${post.comments || 0} responses`}><MessageCircle size={16} aria-hidden="true" /><span className="count">{post.comments || 0}</span></button>
-          <button type="button" className="act" aria-pressed={isSaved} onClick={onSave}><Bookmark size={16} aria-hidden="true" fill={isSaved ? "currentColor" : "none"} />{isSaved ? "Saved" : "Save"}</button>
-        </div>
-      </div>
-    </article>;
-  }
-
-  function PostDetail({ post, detailLoading, onBack, onReact, userReaction, reactions, isSaved, onSave, onShare, onReport, onEdit, onDelete, comments, onAddComment, onDeleteComment, authorLabel, currentUid }) {
-    return <section className="detail">
-      {detailLoading && <p className="muted">Loading thought…</p>}
-      {!detailLoading && (
-      <>
-        <button type="button" className="back" onClick={onBack}><ArrowLeft size={16} aria-hidden="true" /> Back to the feed</button>
-        <h1 className="sr-only">Anonymous thought</h1>
-        <article className="post" style={{ borderBottom: 0 }}>
-          <div className="post-top"><PostMeta post={post} /><OwnerActions post={post} onEdit={onEdit} onDelete={onDelete} onReport={onReport} /></div>
-          <p className="post-text">{post.text}</p>
-          {!!post.tags?.length && <div className="post-tags">{post.tags.map(tag => <span key={tag}>#{tag}</span>)}</div>}
-          <div className="post-foot">
-            <Reactions post={{ ...post, reactions }} reacted={userReaction} onReact={onReact} />
-            <div className="acts">
-              <button type="button" className="act" aria-pressed={isSaved} onClick={onSave}><Bookmark size={16} aria-hidden="true" fill={isSaved ? "currentColor" : "none"} />{isSaved ? "Saved" : "Save"}</button>
-              <button type="button" className="act" onClick={() => onShare(post.id)}><Copy size={16} aria-hidden="true" />Copy link</button>
-            </div>
-          </div>
-        </article>
-        {!post.owner && (
-          <CommentSection
-            postId={post.id}
-            authorLabel={authorLabel}
-            uid={currentUid}
-            initialComments={comments}
-          />
-        )}
-      </>
-      )}
-    </section>;
-  }
-
 
   return <div className="app">
     <Ambience />
+    <Cursor />
     <a className="skip-link" href="#main" onClick={e => { e.preventDefault(); document.getElementById("main")?.focus(); }}>Skip to content</a>
     <header className="topbar">
       <button type="button" className="mobile-menu icon-btn" aria-label="Toggle navigation" aria-expanded={mobileNav} aria-controls="side-nav" onClick={() => setMobileNav(!mobileNav)}>{mobileNav ? <X size={20} /> : <Menu size={20} />}</button>
       <a className="brand" href="/" aria-label="unsaid, home" onClick={e => { e.preventDefault(); goHome(); }}>unsaid<b>.</b></a>
       <div className="top-actions">
         <button type="button" className="icon-btn" aria-label={cloudUser && !cloudUser.isAnonymous ? "Your account" : "Account and sign in"} title={cloudUser && !cloudUser.isAnonymous ? "Your account" : "Account and sign in"} onClick={() => navigate("/account")}><UserRound size={18} /></button>
-        <button type="button" className="icon-btn" aria-label="Light theme" aria-pressed={light} onClick={() => setLight(!light)}>{light ? <MoonStar size={18} /> : <Sun size={18} />}</button>
+        <button type="button" className="icon-btn" aria-label="Light theme" aria-pressed={light} onClick={() => setLight(!light)}>{light ? <MoonStar className="theme-icon" size={18} /> : <Sun className="theme-icon" size={18} />}</button>
         <button type="button" className="btn primary" aria-label="Write anonymously" onClick={() => openComposer()}><PenLine size={16} aria-hidden="true" /><span className="write-label" aria-hidden="true">Write anonymously</span></button>
       </div>
     </header>
@@ -620,7 +624,7 @@ function App() {
     </div>
 
     {composer && <Composer editing={Boolean(editingId)} draft={draft} setDraft={setDraft} category={draftCategory} setCategory={setDraftCategory} tags={draftTags} setTags={setDraftTags} onClose={closeComposer} onPublish={publish} />}
-    <div className="toast-region" role="status" aria-live="polite">{toast && <div className="toast"><Check size={16} aria-hidden="true" />{toast}</div>}</div>
+    <div className="toast-region" role="status" aria-live="polite">{toast && <div className="toast" key={toastSeq.current}><Check size={16} aria-hidden="true" />{toast}</div>}</div>
   </div>;
 }
 
