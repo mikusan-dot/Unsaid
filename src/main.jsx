@@ -5,6 +5,10 @@ import {
   PenLine, LockKeyhole, Check, ArrowLeft, Copy, Pencil, Trash2, HelpCircle, CalendarDays, UserRound,
 } from "lucide-react";
 import "./styles.css";
+import "./motion/motion.css";
+import { scrollToTop, useAmbientMotion, usePageTransition } from "./motion/useMotion";
+import Headline from "./motion/Headline";
+import Ambience from "./motion/Ambience";
 import { auth, firebaseConfigured, ensureAnonymousSession } from "./services/firebase/client";
 import { onAuthStateChanged } from "firebase/auth";
 import {
@@ -151,6 +155,8 @@ function App() {
   const commentUnsubRef = useRef(null);
   const reactionUnsubRef = useRef(null);
   const [dailyIndex] = useState(() => new Date().getDate() % prompts.length);
+  const toastSeq = useRef(0);
+  const mainRef = useRef(null);
 
   const effectiveSaved = firebaseConfigured ? cloudBookmarks : saved;
 
@@ -236,7 +242,7 @@ function App() {
     return () => window.removeEventListener("popstate", sync);
   }, []);
 
-  function notify(message) { setToast(message); window.clearTimeout(toastTimer.current); toastTimer.current = window.setTimeout(()=>setToast(""), 2600); }
+  function notify(message) { toastSeq.current += 1; setToast(message); window.clearTimeout(toastTimer.current); toastTimer.current = window.setTimeout(()=>setToast(""), 2600); }
   function applyLocation() {
     const path = window.location.pathname;
     const post = path.match(/^\/post\/([^/]+)\/?$/);
@@ -258,13 +264,13 @@ function App() {
   }
   function navigate(path) {
     window.history.pushState({}, "", path);
-    applyLocation(); setMobileNav(false); window.scrollTo({top:0,behavior:"smooth"});
+    applyLocation(); setMobileNav(false); scrollToTop();
   }
   function goHome(section="Explore") {
     const featureKey = FEATURE_KEY_BY_NAME[section];
     if (featureKey) { navigate(`/${featureKey}`); return; }
     window.history.pushState({}, "", "/");
-    setSelectedPost(null); setFeatureRoute(null); setAccountRoute(null); setActive(section); setMobileNav(false); window.scrollTo({top:0,behavior:"smooth"});
+    setSelectedPost(null); setFeatureRoute(null); setAccountRoute(null); setActive(section); setMobileNav(false); scrollToTop();
   }
   async function ensureUser() {
     const user = cloudUser || await ensureAnonymousSession();
@@ -273,7 +279,7 @@ function App() {
   }
   function openPost(id) {
     window.history.pushState({}, "", `/post/${encodeURIComponent(id)}`);
-    setSelectedPost(id); window.scrollTo({top:0,behavior:"smooth"});
+    setSelectedPost(id); scrollToTop();
   }
   const currentPost = selectedPost ? (detailPost || posts.find(p=>String(p.id)===String(selectedPost))) : null;
 
@@ -450,6 +456,12 @@ function App() {
     About: ["About unsaid.", "A place for thoughtful anonymous writing. Currently a prototype."],
   };
   const [pageTitle, pageSub] = heads[active] ?? heads.Explore;
+  const routeKey = accountRoute ? `account/${accountRoute.page}/${accountRoute.section}`
+    : featureRoute ? `feature/${featureRoute.key}/${featureRoute.id}`
+    : selectedPost ? `post/${selectedPost}` : `view/${active}`;
+  const viewRef = usePageTransition(routeKey);
+  useAmbientMotion(mainRef);
+  const feedRef = usePageTransition(`${category}/${sort}`);
   const statusText = cloudStatus === "connected" ? "Shared community" : cloudStatus === "connecting" ? "Connecting…" : cloudStatus === "error" ? "Connection issue" : "Local preview";
 
   const REACTIONS = [{ type: "understand", label: "I understand" }, { type: "alone", label: "Not alone" }, { type: "feel", label: "Feel this" }];
@@ -523,6 +535,7 @@ function App() {
 
 
   return <div className="app">
+    <Ambience />
     <a className="skip-link" href="#main" onClick={e => { e.preventDefault(); document.getElementById("main")?.focus(); }}>Skip to content</a>
     <header className="topbar">
       <button type="button" className="mobile-menu icon-btn" aria-label="Toggle navigation" aria-expanded={mobileNav} aria-controls="side-nav" onClick={() => setMobileNav(!mobileNav)}>{mobileNav ? <X size={20} /> : <Menu size={20} />}</button>
@@ -546,8 +559,8 @@ function App() {
       </nav>
 
       {mobileNav && <div className="scrim" aria-hidden="true" onClick={() => setMobileNav(false)} />}
-      <main className="main" id="main" tabIndex={-1}>
-        <div className="column">
+      <main className="main" id="main" tabIndex={-1} ref={mainRef}>
+        <div className="column" ref={viewRef}>
           {accountRoute
             ? <Suspense fallback={<div className="skeletons" role="status" aria-busy="true" aria-label="Loading"><div className="skeleton" /><div className="skeleton short" /></div>}>
                 <AccountApp page={accountRoute.page} section={accountRoute.section} configured={firebaseConfigured} user={cloudUser} ensureUser={ensureUser} notify={notify} navigate={navigate} applyPrefs={applyPrefs} />
@@ -561,8 +574,8 @@ function App() {
             : currentPost
               ? <PostDetail post={currentPost} detailLoading={detailLoading} onBack={() => goHome()} onReact={(id,type)=>handleReact(id,type)} userReaction={cloudReactions[currentPost.id]?.[cloudUser?.uid] ?? userReactions[currentPost.id]} reactions={currentPost.reactions} isSaved={effectiveSaved.includes(currentPost.id)} onSave={()=>handleToggleSave(currentPost.id)} onShare={sharePost} onReport={reportPost} onEdit={()=>openComposer(currentPost)} onDelete={()=>deletePost(currentPost.id)} comments={comments[currentPost.id] ?? []} onAddComment={(text, parentId)=>handleAddComment(currentPost.id, text, parentId)} onDeleteComment={(commentId)=>handleDeleteComment(currentPost.id, commentId)} authorLabel={currentPost.author} currentUid={cloudUser?.uid ?? null} />
               : <>
-                <section className="page-head">
-                  <h1>{pageTitle}</h1>
+                <section className="page-head" key={active}>
+                  <Headline key={pageTitle} text={pageTitle} />
                   <p>{pageSub}</p>
                 </section>
                 <>
@@ -581,7 +594,7 @@ function App() {
                         </div>
                       </div>
                       <div className="tabs" role="group" aria-label="Filter by space">{categories.map(c => <button type="button" key={c} className="tab" aria-pressed={category === c} onClick={() => setCategory(c)}>{c}</button>)}</div>
-                      <div>
+                      <div ref={feedRef}>
                         {visiblePosts.length
                           ? visiblePosts.map(p => <PostCard key={p.id} post={p} reacted={userReactions[p.id]} isSaved={effectiveSaved.includes(p.id)} onReact={(id,type)=>handleReact(id,type)} onSave={()=>handleToggleSave(p.id)} onOpen={()=>openPost(p.id)} onReport={reportPost} onEdit={()=>openComposer(p)} onDelete={()=>deletePost(p.id)} />)
                           : active === "Saved thoughts" && !query && category === "All"
